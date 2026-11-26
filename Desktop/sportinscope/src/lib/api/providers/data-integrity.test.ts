@@ -21,8 +21,28 @@ describe("production sports data integrity", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 429 })));
     const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
-    await expect(new FootballDataProvider().getRecentMatches()).rejects.toThrow("disabled in production");
+    await expect(new FootballDataProvider().getRecentMatches()).rejects.toThrow("football-data.org request failed: 429");
     await expect(new NBADataProvider().getRecentMatches()).rejects.toThrow("disabled in production");
+    expect(warning).toHaveBeenCalled();
+  });
+
+  it("preserves football authentication errors and network failures in production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 401 }));
+    vi.stubGlobal("fetch", fetch);
+    await expect(new FootballDataProvider().getUpcomingMatches()).rejects.toThrow(
+      "football-data.org request failed: 401",
+    );
+    const failure = new Error("Network unavailable");
+    fetch.mockRejectedValue(failure);
+    await expect(new FootballDataProvider().getLiveMatches()).rejects.toBe(failure);
+  });
+
+  it("retains football demo fallback after a failed development request", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Network unavailable")));
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await new FootballDataProvider().getUpcomingMatches()).not.toHaveLength(0);
     expect(warning).toHaveBeenCalled();
   });
 

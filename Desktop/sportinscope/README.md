@@ -217,7 +217,9 @@ reviewed every article unless the workflow actually enforces it.
 
 Demo sports providers are disabled in production, including fallbacks after failed API
 requests. Configure valid `FOOTBALL_API_KEY` and `NBA_API_KEY` credentials; missing or
-failed live data surfaces an error instead of fabricated scores. NBA conference standings
+failed live data surfaces an error instead of fabricated scores.
+Football request failures retain the original HTTP status or network error in production
+instead of attempting the development-only mock fallback. NBA conference standings
 use ESPN's public, unofficial JSON feed without an additional API key, cached for one hour.
 The feed supplies conference ranks, wins, losses, winning percentage, and games behind.
 Failures or malformed data are reported rather than replaced with demo rankings. Public

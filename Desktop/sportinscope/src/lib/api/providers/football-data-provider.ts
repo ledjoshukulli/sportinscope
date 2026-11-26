@@ -162,7 +162,8 @@ export class FootballDataProvider implements SportsDataProvider {
     try {
       const data = await apiFetch<{ matches: ApiMatch[] }>("/matches?status=LIVE", 30);
       return data.matches.map((m) => mapMatch(m, "league-unknown"));
-    } catch {
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
       return this.fallback.getLiveMatches();
     }
   }
@@ -182,7 +183,8 @@ export class FootballDataProvider implements SportsDataProvider {
         .map((m) => mapMatch(m, "league-unknown"))
         .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
         .slice(0, limit);
-    } catch {
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
       return this.fallback.getUpcomingMatches(limit);
     }
   }
@@ -202,7 +204,8 @@ export class FootballDataProvider implements SportsDataProvider {
         .map((m) => mapMatch(m, "league-unknown"))
         .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime())
         .slice(0, limit);
-    } catch {
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
       return this.fallback.getRecentMatches(limit);
     }
   }
@@ -213,7 +216,8 @@ export class FootballDataProvider implements SportsDataProvider {
     try {
       const data = await apiFetch<{ matches: ApiMatch[] }>(`/competitions/${code}/matches`, 300);
       return data.matches.map((m) => mapMatch(m, `league-${leagueSlug}`));
-    } catch {
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
       return this.fallback.getMatchesForLeague(leagueSlug);
     }
   }
@@ -257,7 +261,8 @@ export class FootballDataProvider implements SportsDataProvider {
         goalsFor: row.goalsFor,
         goalsAgainst: row.goalsAgainst,
       }));
-    } catch {
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
       return this.fallback.getStandings(leagueSlug);
     }
   }
@@ -287,7 +292,8 @@ export class FootballDataProvider implements SportsDataProvider {
       const teams = [...byId.values()];
       this.teamsCache = { data: teams, expiresAt: Date.now() + 21_600 * 1000 };
       return teams;
-    } catch {
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
       return this.fallback.getTeams();
     }
   }
@@ -296,7 +302,8 @@ export class FootballDataProvider implements SportsDataProvider {
     try {
       const teams = await this.getTeams();
       return teams.find((team) => team.slug === slug) ?? null;
-    } catch {
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
       return this.fallback.getTeamBySlug(slug);
     }
   }
@@ -325,7 +332,8 @@ export class FootballDataProvider implements SportsDataProvider {
         photoUrl: null,
         jerseyNumber: p.shirtNumber ?? null,
       }));
-    } catch {
+    } catch (error) {
+      if (process.env.NODE_ENV === "production") throw error;
       return this.fallback.getPlayers(teamSlug);
     }
   }
