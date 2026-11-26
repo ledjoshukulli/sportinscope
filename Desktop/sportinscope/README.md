@@ -247,6 +247,12 @@ The app is a standard Next.js app and deploys cleanly to Vercel or any Node host
 
 `next.config.ts` already sets security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) and allow-lists remote image hosts — add any additional image CDN hostnames there.
 
+For Cloudflare Workers, configure production environment variables and secrets in
+Cloudflare, then use `npm run preview` for a local preview or `npm run deploy`
+to build with OpenNext and deploy with Wrangler. The Worker settings are in
+`wrangler.jsonc`; never commit `.dev.vars` files containing local secrets.
+The build requires `NEXT_PUBLIC_SITE_URL` and a reachable production database.
+
 ## Extending to new sports
 
 `Sport` is a single enum (`prisma/schema.prisma` and `src/types`) referenced by `Team`, `Player`, `League`, `Match`, `Article`, and `Transfer`. `ACTIVE_SPORTS` / `UPCOMING_SPORTS` in `src/types/index.ts` control what's live in navigation versus shown as "coming soon." To add NFL, MLB, F1, Tennis, or NHL:
