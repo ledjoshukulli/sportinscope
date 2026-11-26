@@ -1,9 +1,9 @@
 import type { League } from "@/types";
-import { isDatabaseConfigured, prisma } from "@/lib/db";
+import { isDatabaseConfigured, getPrisma } from "@/lib/db";
 import { mockLeagues, getMockLeagueBySlug } from "@/lib/mock-data/leagues";
 
 export async function getAllLeagues(): Promise<League[]> {
-  if (isDatabaseConfigured()) return prisma.league.findMany({ orderBy: { name: "asc" } });
+  if (isDatabaseConfigured()) return getPrisma().league.findMany({ orderBy: { name: "asc" } });
   return mockLeagues;
 }
 
@@ -11,7 +11,7 @@ export async function getLeagueBySlug(slug: string): Promise<League | null> {
   if (!slug) return null;
   let league: League | null = null;
   if (isDatabaseConfigured()) {
-    league = await prisma.league.findUnique({ where: { slug } });
+    league = await getPrisma().league.findUnique({ where: { slug } });
   } else {
     league = getMockLeagueBySlug(slug) ?? null;
   }

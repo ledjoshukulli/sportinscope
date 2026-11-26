@@ -1,18 +1,21 @@
 import { PrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { cache } from "react";
 
-/**
- * Prisma client singleton. Next.js dev mode hot-reloads modules, which would
- * otherwise create a new PrismaClient (and a new DB connection pool) on
- * every reload — so we stash the instance on `globalThis` in development.
- */
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
-
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
+export function createPrismaClient(): PrismaClient {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString || connectionString.includes("user:password@host")) {
+    throw new Error("DATABASE_URL must be configured before creating a database client.");
+  }
+  const adapter = new PrismaPg({
+    connectionString,
+    // Workers cannot reuse a TCP connection created by another request.
+    maxUses: 1,
+  });
+  return new PrismaClient({
+    adapter,
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   });
-
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
 }
+
+export const getPrisma = cache(createPrismaClient);

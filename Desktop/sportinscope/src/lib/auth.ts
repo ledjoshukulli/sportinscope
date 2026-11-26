@@ -3,7 +3,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 import type { AdminUser } from "@/types";
-import { isDatabaseConfigured, prisma } from "@/lib/db";
+import { isDatabaseConfigured, getPrisma } from "@/lib/db";
 
 const SESSION_COOKIE = "sis_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 8; // 8 hoursss
@@ -37,11 +37,11 @@ export async function verifyCredentials(email: string, password: string): Promis
   const normalized = email.trim().toLowerCase();
 
   if (isDatabaseConfigured()) {
-    const user = await prisma.user.findUnique({ where: { email: normalized } });
+    const user = await getPrisma().user.findUnique({ where: { email: normalized } });
     if (!user || !user.isActive) return null;
     const valid = await verifyPassword(password, user.passwordHash);
     if (!valid) return null;
-    await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+    await getPrisma().user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     return { id: user.id, email: user.email, name: user.name, role: user.role };
   }
 

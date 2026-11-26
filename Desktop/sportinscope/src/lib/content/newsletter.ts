@@ -1,4 +1,4 @@
-import { isDatabaseConfigured, prisma } from "@/lib/db";
+import { isDatabaseConfigured, getPrisma } from "@/lib/db";
 
 const memorySubscribers = new Set<string>();
 
@@ -17,9 +17,9 @@ export async function subscribeToNewsletter(email: string): Promise<SubscribeRes
   const normalized = email.trim().toLowerCase();
 
   if (isDatabaseConfigured()) {
-    const existing = await prisma.newsletterSubscriber.findUnique({ where: { email: normalized } });
+    const existing = await getPrisma().newsletterSubscriber.findUnique({ where: { email: normalized } });
     if (existing) return { ok: false, reason: "duplicate" };
-    await prisma.newsletterSubscriber.create({ data: { email: normalized, status: "PENDING" } });
+    await getPrisma().newsletterSubscriber.create({ data: { email: normalized, status: "PENDING" } });
   } else {
     if (memorySubscribers.has(normalized)) return { ok: false, reason: "duplicate" };
     memorySubscribers.add(normalized);

@@ -19,8 +19,8 @@ export function isDatabaseConfigured(): boolean {
   return true;
 }
 
-export { prisma } from "./prisma";
-import { prisma } from "./prisma";
+export { getPrisma } from "./prisma";
+import { getPrisma } from "./prisma";
 
 /**
  * Retries once after reconnecting on "server closed the connection" (P1017).
@@ -35,7 +35,7 @@ export async function withDbReconnectRetry<T>(fn: () => Promise<T>): Promise<T> 
   } catch (error) {
     const code = error && typeof error === "object" && "code" in error ? (error as { code?: string }).code : undefined;
     if (code !== "P1017") throw error;
-    await prisma.$connect();
+    await getPrisma().$connect();
     return fn();
   }
 }

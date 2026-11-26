@@ -1,5 +1,4 @@
 import { autoGenerateArticles } from "../src/lib/ai/auto-generate-articles";
-import { prisma } from "../src/lib/db";
 
 async function main() {
   const result = await autoGenerateArticles({
@@ -19,7 +18,4 @@ main()
   .catch((error) => {
     console.error(error);
     process.exitCode = 1;
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
   });

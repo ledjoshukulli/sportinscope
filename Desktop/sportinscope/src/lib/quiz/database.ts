@@ -1,9 +1,9 @@
-import { prisma } from "@/lib/db";
+import { getPrisma } from "@/lib/db";
 import { allQuizQuestions, type QuizQuestion } from "@/lib/quiz/questions";
 
 export async function getQuizQuestionBank(): Promise<QuizQuestion[]> {
   try {
-    const rows = await prisma.quizQuestion.findMany({
+    const rows = await getPrisma().quizQuestion.findMany({
       where: { isActive: true },
       orderBy: { createdAt: "asc" },
     });

@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/db", () => ({
-  prisma: {
+  getPrisma: () => ({
     author: { upsert: mocks.author },
     match: { findMany: mocks.matches },
     league: { findMany: mocks.leagues },
@@ -17,7 +17,7 @@ vi.mock("@/lib/db", () => ({
     article: { findUnique: mocks.existing, create: mocks.create },
     tag: { upsert: mocks.tag },
     transfer: { findMany: mocks.transfers },
-  },
+  }),
   withDbReconnectRetry: (operation: () => Promise<unknown>) => operation(),
 }));
 vi.mock("@/lib/api", () => ({ getSportsProvider: () => ({ getStandings: mocks.standings }) }));

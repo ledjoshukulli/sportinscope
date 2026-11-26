@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getPrisma } from "@/lib/db";
 import { publishArticleToFacebook } from "@/lib/social/facebook";
 
 export const maxDuration = 60;
@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: "Facebook publishing credentials are not configured." }, { status: 503 });
   }
 
-  const article = await prisma.article.findFirst({
+  const article = await getPrisma().article.findFirst({
     where: { status: "PUBLISHED", facebookPostId: null },
     orderBy: { publishedAt: "asc" },
     select: { id: true, title: true, excerpt: true, slug: true },
@@ -34,14 +34,14 @@ export async function POST(request: NextRequest) {
 
   try {
     const postId = await publishArticleToFacebook(article);
-    await prisma.article.update({
+    await getPrisma().article.update({
       where: { id: article.id },
       data: { facebookPostId: postId, facebookPostedAt: new Date(), facebookPostError: null },
     });
     return NextResponse.json({ ok: true, posted: true, articleId: article.id, postId });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown Facebook publishing error";
-    await prisma.article.update({ where: { id: article.id }, data: { facebookPostError: message.slice(0, 500) } });
+    await getPrisma().article.update({ where: { id: article.id }, data: { facebookPostError: message.slice(0, 500) } });
     return NextResponse.json({ ok: false, posted: false, articleId: article.id, error: message }, { status: 200 });
   }
 }

@@ -1,5 +1,5 @@
 import type { Transfer, TransferStatus } from "@/types";
-import { isDatabaseConfigured, prisma } from "@/lib/db";
+import { isDatabaseConfigured, getPrisma } from "@/lib/db";
 import { getMockTransfers, mockTransfers } from "@/lib/mock-data/transfers";
 import type { TransferInput } from "@/lib/validations";
 import { mockTeams } from "@/lib/mock-data/teams";
@@ -19,7 +19,7 @@ function toTransfer<T extends { reportedAt: Date; confirmedAt: Date | null }>(
 
 export async function getTransfers(opts: { status?: TransferStatus; limit?: number } = {}): Promise<Transfer[]> {
   if (isDatabaseConfigured()) {
-    const rows = await prisma.transfer.findMany({
+    const rows = await getPrisma().transfer.findMany({
       where: opts.status ? { status: opts.status } : {},
       include: { fromTeam: true, toTeam: true },
       orderBy: { reportedAt: "desc" },
@@ -40,7 +40,7 @@ export async function createTransfer(input: TransferInput): Promise<Transfer> {
   const toTeamId = input.toTeamId || null;
 
   if (isDatabaseConfigured()) {
-    const row = await prisma.transfer.create({
+    const row = await getPrisma().transfer.create({
       data: { ...input, playerId, fromTeamId, toTeamId },
       include: { fromTeam: true, toTeam: true },
     });

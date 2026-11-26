@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { autoGenerateArticles } from "@/lib/ai/auto-generate-articles";
-import { prisma } from "@/lib/db";
+import { getPrisma } from "@/lib/db";
 import type { Sport } from "@/types";
 
 export const maxDuration = 60;
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
   const since = new Date(Date.now() - lookbackHours * 60 * 60 * 1000);
 
   try {
-    const matches = await prisma.match.findMany({
+    const matches = await getPrisma().match.findMany({
       where: {
         status: "FINISHED",
         startTime: { gte: since },
@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
       },
       select: { id: true },
     });
-    const leagues = await prisma.league.findMany({
+    const leagues = await getPrisma().league.findMany({
       where: sports ? { sport: { in: sports } } : undefined,
       select: { id: true },
     });

@@ -1,6 +1,6 @@
 import type { Match, Player, Sport, Team } from "@/types";
 import { getSportsProvider } from "@/lib/api";
-import { isDatabaseConfigured, prisma, withDbReconnectRetry } from "@/lib/db";
+import { isDatabaseConfigured, getPrisma, withDbReconnectRetry } from "@/lib/db";
 import { activeSports } from "@/config/sports";
 import { slugify } from "@/lib/utils";
 import { autoGenerateArticles } from "@/lib/ai/auto-generate-articles";
@@ -37,7 +37,7 @@ function toNullableDate(input: string | null | undefined): Date | null {
 async function upsertTeam(team: Team, sport: Sport, leagueId: string | null): Promise<string> {
   const slug = slugify(team.slug || team.name);
   const row = await withDbReconnectRetry(() =>
-    prisma.team.upsert({
+    getPrisma().team.upsert({
       where: { slug },
       update: {
         name: team.name,
@@ -81,7 +81,7 @@ async function upsertMatch(
   const awayTeamId = await upsertTeam(match.awayTeam, sport, leagueId);
 
   const existing = match.id
-    ? await withDbReconnectRetry(() => prisma.match.findFirst({ where: { externalId: match.id }, select: { id: true } }))
+    ? await withDbReconnectRetry(() => getPrisma().match.findFirst({ where: { externalId: match.id }, select: { id: true } }))
     : null;
 
 
@@ -101,19 +101,19 @@ async function upsertMatch(
 
   if (existing) {
     const row = await withDbReconnectRetry(() =>
-      prisma.match.update({ where: { id: existing.id }, data, select: { id: true } }),
+      getPrisma().match.update({ where: { id: existing.id }, data, select: { id: true } }),
     );
     return row;
   }
 
-  const row = await withDbReconnectRetry(() => prisma.match.create({ data, select: { id: true } }));
+  const row = await withDbReconnectRetry(() => getPrisma().match.create({ data, select: { id: true } }));
   return row;
 }
 
 async function upsertPlayer(player: Player, sport: Sport, teamId: string | null): Promise<void> {
   const slug = slugify(player.slug || player.name);
   await withDbReconnectRetry(() =>
-    prisma.player.upsert({
+    getPrisma().player.upsert({
       where: { slug },
       update: {
         name: player.name,
@@ -150,7 +150,7 @@ export async function syncLiveData(options: SyncLiveDataOptions = {}): Promise<S
   const generateArticles = options.generateArticles ?? true;
   const scoresOnly = options.scoresOnly ?? false;
 
-  const leagues = await prisma.league.findMany({ select: { id: true, slug: true, sport: true } });
+  const leagues = await getPrisma().league.findMany({ select: { id: true, slug: true, sport: true } });
   const leagueIdsBySlug = new Map(leagues.map((league) => [league.slug, league.id]));
 
   let teamsUpserted = 0;
@@ -221,7 +221,7 @@ export async function syncLiveData(options: SyncLiveDataOptions = {}): Promise<S
       for (const row of standings) {
         const teamId = await upsertTeam(row.team, sport, league.id);
         await withDbReconnectRetry(() =>
-          prisma.standing.upsert({
+          getPrisma().standing.upsert({
             where: {
               leagueId_teamId_season: {
                 leagueId: league.id,
@@ -261,7 +261,7 @@ export async function syncLiveData(options: SyncLiveDataOptions = {}): Promise<S
 
     if (includePlayers) {
       const dbTeams = await withDbReconnectRetry(() =>
-        prisma.team.findMany({ where: { sport }, select: { id: true, slug: true } }),
+        getPrisma().team.findMany({ where: { sport }, select: { id: true, slug: true } }),
       );
       for (const dbTeam of dbTeams) {
         const players = await provider.getPlayers(dbTeam.slug);

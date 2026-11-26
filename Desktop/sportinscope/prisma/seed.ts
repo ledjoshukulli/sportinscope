@@ -26,7 +26,7 @@
  * "Most Viewed" lists, and trending all have realistic, differentiated,
  * non-zero data to demo against — real traffic will dwarf this over time.
  */
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../src/lib/prisma";
 import bcrypt from "bcryptjs";
 
 import { mockAuthors, mockCategories, mockTags } from "../src/lib/mock-data/taxonomy";
@@ -38,7 +38,7 @@ import { mockTransfers } from "../src/lib/mock-data/transfers";
 import { mockArticles } from "../src/lib/mock-data/articles";
 import { allQuizQuestions } from "../src/lib/quiz/questions";
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 const MAX_SAMPLE_VIEWS_PER_ARTICLE = 200;
 

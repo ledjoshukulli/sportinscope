@@ -1,5 +1,5 @@
 import { endOfISOWeek, getISOWeek, getISOWeekYear, startOfISOWeek } from "date-fns";
-import { prisma, withDbReconnectRetry } from "@/lib/db";
+import { getPrisma, withDbReconnectRetry } from "@/lib/db";
 import { estimateReadingTime, slugify } from "@/lib/utils";
 import { generateMatchOfTheRound, generateStandingsRecap, generateTransferArticle, generateViralNewsArticle } from "@/lib/ai/article-generator";
 import { getViralSportsHeadlines } from "@/lib/ai/news-provider";
@@ -53,7 +53,7 @@ async function resolveTagIds(names: (string | null | undefined)[]): Promise<stri
     if (!name) continue;
     const slug = slugify(name);
     if (!slug) continue;
-    const tag = await prisma.tag.upsert({ where: { slug }, update: {}, create: { name, slug } });
+    const tag = await getPrisma().tag.upsert({ where: { slug }, update: {}, create: { name, slug } });
     if (!ids.includes(tag.id)) ids.push(tag.id);
   }
   return ids;
@@ -77,7 +77,7 @@ export interface AutoGenerateArticlesResult {
 const AI_AUTHOR_SLUG = "ai-desk";
 
 async function getOrCreateAiAuthor() {
-  return prisma.author.upsert({
+  return getPrisma().author.upsert({
     where: { slug: AI_AUTHOR_SLUG },
     update: {
       bio: "Automated articles generated from sports data and attributed reports. Published automatically without human pre-publication review.",
@@ -92,12 +92,12 @@ async function getOrCreateAiAuthor() {
 }
 
 async function getCategoryIdBySlug(slug: string): Promise<string | null> {
-  const category = await prisma.category.findUnique({ where: { slug } });
+  const category = await getPrisma().category.findUnique({ where: { slug } });
   return category?.id ?? null;
 }
 
 async function articleSlugExists(slug: string): Promise<boolean> {
-  const existing = await prisma.article.findUnique({ where: { slug }, select: { id: true } });
+  const existing = await getPrisma().article.findUnique({ where: { slug }, select: { id: true } });
   return Boolean(existing);
 }
 
@@ -124,7 +124,7 @@ export async function autoGenerateArticles(input: AutoGenerateArticlesInput): Pr
 
   // --- Match recaps: generate an article for every finished match ---
   if (input.finishedMatchIds.length > 0) {
-    const finishedMatches = await prisma.match.findMany({
+    const finishedMatches = await getPrisma().match.findMany({
       where: { id: { in: input.finishedMatchIds }, status: "FINISHED" },
       include: { homeTeam: true, awayTeam: true, league: true },
       orderBy: { startTime: "desc" },
@@ -150,7 +150,7 @@ export async function autoGenerateArticles(input: AutoGenerateArticlesInput): Pr
         if (!hasReportedScore(finished)) {
           throw new Error("Refusing to publish a match without a live-provider record and complete final score.");
         }
-        const history = await prisma.match.findMany({
+        const history = await getPrisma().match.findMany({
           where: {
             leagueId: league.id,
             status: "FINISHED",
@@ -199,7 +199,7 @@ export async function autoGenerateArticles(input: AutoGenerateArticlesInput): Pr
         });
 
         await withDbReconnectRetry(() =>
-          prisma.article.create({
+          getPrisma().article.create({
             data: {
               title: generated.title,
               slug,
@@ -231,7 +231,7 @@ export async function autoGenerateArticles(input: AutoGenerateArticlesInput): Pr
 
   // --- Standings recaps --------------------------------------------------
   if (input.leagueIds.length > 0 && !isBudgetExceeded()) {
-    const leagues = await prisma.league.findMany({ where: { id: { in: input.leagueIds } } });
+    const leagues = await getPrisma().league.findMany({ where: { id: { in: input.leagueIds } } });
     for (const league of leagues) {
       if (isBudgetExceeded()) break;
       try {
@@ -272,7 +272,7 @@ export async function autoGenerateArticles(input: AutoGenerateArticlesInput): Pr
         });
 
         await withDbReconnectRetry(() =>
-          prisma.article.create({
+          getPrisma().article.create({
             data: {
               title: generated.title,
               slug,
@@ -301,7 +301,7 @@ export async function autoGenerateArticles(input: AutoGenerateArticlesInput): Pr
 
   // --- Confirmed transfers -------------------------------------------------
   if (!isBudgetExceeded()) {
-    const confirmedTransfers = await prisma.transfer.findMany({
+    const confirmedTransfers = await getPrisma().transfer.findMany({
       where: { status: "CONFIRMED" },
       include: { fromTeam: true, toTeam: true },
     });
@@ -340,7 +340,7 @@ export async function autoGenerateArticles(input: AutoGenerateArticlesInput): Pr
       });
 
       await withDbReconnectRetry(() =>
-        prisma.article.create({
+        getPrisma().article.create({
           data: {
             title: generated.title,
             slug,
@@ -406,7 +406,7 @@ export async function autoGenerateArticles(input: AutoGenerateArticlesInput): Pr
           });
 
           await withDbReconnectRetry(() =>
-            prisma.article.create({
+            getPrisma().article.create({
               data: {
                 title: generated.title,
                 slug,

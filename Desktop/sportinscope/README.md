@@ -257,6 +257,14 @@ to build with OpenNext and deploy with Wrangler. The Worker settings are in
 `wrangler.jsonc`; never commit `.dev.vars` files containing local secrets.
 The build requires `NEXT_PUBLIC_SITE_URL` and a reachable production database.
 
+Prisma uses its JavaScript engine and `@prisma/adapter-pg` for PostgreSQL on
+Workers; the native Node.js query engine cannot run there. Keep Prisma CLI,
+client, and adapter versions aligned, and regenerate the client after changing
+the generator. Database access uses lazy clients cached only within React render
+requests, with single-use pool connections to avoid cross-request TCP reuse.
+Keep `nodejs_compat` enabled and configure `DATABASE_URL` as a runtime secret as
+well as a build secret. `DIRECT_URL` remains the CLI migration connection.
+
 ## Extending to new sports
 
 `Sport` is a single enum (`prisma/schema.prisma` and `src/types`) referenced by `Team`, `Player`, `League`, `Match`, `Article`, and `Transfer`. `ACTIVE_SPORTS` / `UPCOMING_SPORTS` in `src/types/index.ts` control what's live in navigation versus shown as "coming soon." To add NFL, MLB, F1, Tennis, or NHL:

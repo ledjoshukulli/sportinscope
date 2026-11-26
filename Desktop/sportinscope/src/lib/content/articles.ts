@@ -1,5 +1,5 @@
 import type { Article, ArticleSummary, PaginatedResult, Sport, Tag } from "@/types";
-import { isDatabaseConfigured, prisma } from "@/lib/db";
+import { isDatabaseConfigured, getPrisma } from "@/lib/db";
 import { mockArticles } from "@/lib/mock-data/articles";
 import { estimateReadingTime, slugify } from "@/lib/utils";
 import type { ArticleInput } from "@/lib/validations";
@@ -59,8 +59,8 @@ export async function getPublishedArticles(opts: ListOptions = {}): Promise<Pagi
       ...(opts.tagSlug ? { tags: { some: { tag: { slug: opts.tagSlug } } } } : {}),
     };
     const [total, rows] = await Promise.all([
-      prisma.article.count({ where }),
-      prisma.article.findMany({
+      getPrisma().article.count({ where }),
+      getPrisma().article.findMany({
         where,
         orderBy: { publishedAt: "desc" },
         skip: (page - 1) * limit,
@@ -86,7 +86,7 @@ function paginate<T>(items: T[], total: number, page: number, limit: number): Pa
 
 export async function getArticleBySlug(slug: string): Promise<Article | null> {
   if (isDatabaseConfigured()) {
-    const row = await prisma.article.findUnique({ where: { slug }, include: articleInclude });
+    const row = await getPrisma().article.findUnique({ where: { slug }, include: articleInclude });
     return row ? fromPrisma(row) : null;
   }
   return memoryArticles.find((a) => a.slug === slug) ?? null;
@@ -100,7 +100,7 @@ export async function getArticleBySlug(slug: string): Promise<Article | null> {
  */
 export async function getArticleById(id: string): Promise<Article | null> {
   if (isDatabaseConfigured()) {
-    const row = await prisma.article.findUnique({ where: { id }, include: articleInclude });
+    const row = await getPrisma().article.findUnique({ where: { id }, include: articleInclude });
     return row ? fromPrisma(row) : null;
   }
   return memoryArticles.find((a) => a.id === id) ?? null;
@@ -153,7 +153,7 @@ export async function searchArticles(query: string, limit = 10): Promise<Article
   const q = query.trim().toLowerCase();
   if (!q) return [];
   if (isDatabaseConfigured()) {
-    const rows = await prisma.article.findMany({
+    const rows = await getPrisma().article.findMany({
       where: {
         status: "PUBLISHED",
         OR: [{ title: { contains: q, mode: "insensitive" } }, { excerpt: { contains: q, mode: "insensitive" } }],
@@ -182,8 +182,8 @@ export async function getAdminArticles(opts: ListOptions = {}): Promise<Paginate
   if (isDatabaseConfigured()) {
     const where = opts.status ? { status: opts.status } : {};
     const [total, rows] = await Promise.all([
-      prisma.article.count({ where }),
-      prisma.article.findMany({
+      getPrisma().article.count({ where }),
+      getPrisma().article.findMany({
         where,
         orderBy: { updatedAt: "desc" },
         skip: (page - 1) * limit,
@@ -202,7 +202,7 @@ export async function getAdminArticles(opts: ListOptions = {}): Promise<Paginate
 }
 
 export async function getAdminDashboardStats() {
-  const all = isDatabaseConfigured() ? await prisma.article.findMany({ include: articleInclude }) : memoryArticles;
+  const all = isDatabaseConfigured() ? await getPrisma().article.findMany({ include: articleInclude }) : memoryArticles;
   const articles = isDatabaseConfigured() ? (all as PrismaArticleRow[]).map(fromPrisma) : (all as Article[]);
   const published = articles.filter((a) => a.status === "PUBLISHED");
   const drafts = articles.filter((a) => a.status === "DRAFT");
@@ -238,7 +238,7 @@ async function resolveDbTagIds(tagInputs: string[]): Promise<string[]> {
     const slug = slugify(rawTag) || rawTag.toLowerCase().replace(/[^a-z0-9]+/g, "-");
     if (!slug) continue;
 
-    let tag = await prisma.tag.findFirst({
+    let tag = await getPrisma().tag.findFirst({
       where: {
         OR: [
           { id: rawTag },
@@ -249,7 +249,7 @@ async function resolveDbTagIds(tagInputs: string[]): Promise<string[]> {
     });
 
     if (!tag) {
-      tag = await prisma.tag.create({
+      tag = await getPrisma().tag.create({
         data: {
           name: rawTag,
           slug: slug,
@@ -292,7 +292,7 @@ export async function createArticle(input: ArticleInput): Promise<Article> {
   if (isDatabaseConfigured()) {
     const tagIds = await resolveDbTagIds(cleanTags);
     const author = await getSportInScopeAuthor();
-    const row = await prisma.article.create({
+    const row = await getPrisma().article.create({
       data: {
         title: input.title,
         slug: input.slug || slugify(input.title),
@@ -354,7 +354,7 @@ export async function updateArticle(id: string, input: ArticleInput): Promise<Ar
 
   if (isDatabaseConfigured()) {
     const tagIds = await resolveDbTagIds(cleanTags);
-    const row = await prisma.article.update({
+    const row = await getPrisma().article.update({
       where: { id },
       data: {
         title: input.title,
@@ -413,7 +413,7 @@ export async function updateArticle(id: string, input: ArticleInput): Promise<Ar
 
 export async function setArticleStatus(id: string, status: Article["status"]): Promise<void> {
   if (isDatabaseConfigured()) {
-    await prisma.article.update({
+    await getPrisma().article.update({
       where: { id },
       data: { status, publishedAt: status === "PUBLISHED" ? new Date().toISOString() : undefined },
     });
@@ -428,7 +428,7 @@ export async function setArticleStatus(id: string, status: Article["status"]): P
 
 export async function deleteArticle(id: string): Promise<void> {
   if (isDatabaseConfigured()) {
-    await prisma.article.delete({ where: { id } });
+    await getPrisma().article.delete({ where: { id } });
     return;
   }
   memoryArticles = memoryArticles.filter((a) => a.id !== id);
@@ -436,7 +436,7 @@ export async function deleteArticle(id: string): Promise<void> {
 
 export async function recordArticleView(articleId: string, meta: { referrer?: string; sessionHash?: string }) {
   if (isDatabaseConfigured()) {
-    await prisma.articleView.create({
+    await getPrisma().articleView.create({
       data: { articleId, referrer: meta.referrer, sessionHash: meta.sessionHash },
     });
     return;
