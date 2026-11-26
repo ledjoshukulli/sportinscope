@@ -142,7 +142,14 @@ async function apiFetch<T>(path: string, revalidateSeconds: number): Promise<T> 
     next: { revalidate: revalidateSeconds },
   });
   if (!res.ok) {
-    throw new Error(`football-data.org request failed: ${res.status} ${res.statusText}`);
+    const body = await res.text();
+    const detail = (apiKey ? body.split(apiKey).join("[REDACTED]") : body)
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 500);
+    throw new Error(
+      `football-data.org request failed: ${res.status} ${res.statusText} (${path})${detail ? `: ${detail}` : ""}`,
+    );
   }
   return res.json() as Promise<T>;
 }

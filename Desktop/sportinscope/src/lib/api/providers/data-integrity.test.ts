@@ -46,6 +46,31 @@ describe("production sports data integrity", () => {
     expect(warning).toHaveBeenCalled();
   });
 
+  it("reports the rejected football request and provider details without exposing the API key", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("FOOTBALL_API_KEY", "test-private-token");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response('{"message":"Invalid date range for test-private-token"}', { status: 400 }),
+      ),
+    );
+    const result = new FootballDataProvider().getUpcomingMatches();
+    await expect(result).rejects.toThrow("/matches?dateFrom=");
+    await expect(result).rejects.toThrow("Invalid date range for [REDACTED]");
+    await expect(result).rejects.not.toThrow("test-private-token");
+  });
+
+  it("bounds football provider response details in errors", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("x".repeat(2000), { status: 400 })));
+    const result = new FootballDataProvider().getLiveMatches();
+    await expect(result).rejects.toThrow(
+      `(/matches?status=LIVE): ${"x".repeat(500)}`,
+    );
+    await expect(result).rejects.not.toThrow("x".repeat(501));
+  });
+
   it("reports a failed NBA standings feed instead of displaying a demo ranking", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 503 })));
