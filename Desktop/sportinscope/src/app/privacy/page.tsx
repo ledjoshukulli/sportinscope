@@ -9,7 +9,7 @@ export const metadata: Metadata = buildMetadata({
   path: "/privacy",
 });
 
-const LAST_UPDATED = "September 1, 2026";
+const LAST_UPDATED = "November 29, 2026";
 
 export default function PrivacyPage() {
   return (
@@ -33,10 +33,11 @@ export default function PrivacyPage() {
             newsletter and to manage unsubscribes.
           </li>
           <li>
-            <strong>Anonymous usage signals:</strong> to power our &ldquo;Trending&rdquo; ranking, we record a
-            one-way, non-reversible hash derived from your browser&apos;s user-agent and the current date —
-            never your IP address or any other personally identifying information — so we can dampen rapid
-            duplicate views without identifying individual readers.
+            <strong>Usage signals:</strong> to power our &ldquo;Trending&rdquo; ranking, we record article
+            views, the referring URL when available, and a hash derived from the browser&apos;s user-agent
+            and the current date. To reduce rapid repeat views, the article slug and a timestamp are stored
+            in the browser tab&apos;s session storage for a five-minute cooldown. This hash is not a unique
+            visitor identifier.
           </li>
           <li>
             <strong>Analytics:</strong> if enabled, we use aggregated, privacy-respecting analytics to understand

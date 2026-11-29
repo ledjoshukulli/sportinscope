@@ -1,4 +1,5 @@
 import type { Author, Category, Tag } from "@/types";
+import { Prisma } from "@prisma/client";
 import { isDatabaseConfigured, getPrisma } from "@/lib/db";
 import { mockAuthors, mockCategories, mockTags, sportInScopeAuthor } from "@/lib/mock-data/taxonomy";
 
@@ -44,23 +45,25 @@ export async function getAuthors(): Promise<Author[]> {
 export async function getSportInScopeAuthor(): Promise<Author> {
   if (!isDatabaseConfigured()) return sportInScopeAuthor;
 
-  return getPrisma().author.upsert({
-    where: { slug: sportInScopeAuthor.slug },
-    update: {
-      name: sportInScopeAuthor.name,
-      bio: sportInScopeAuthor.bio,
-      title: sportInScopeAuthor.title,
-      avatarUrl: null,
-      twitter: null,
-    },
-    create: {
-      id: sportInScopeAuthor.id,
-      name: sportInScopeAuthor.name,
-      slug: sportInScopeAuthor.slug,
-      bio: sportInScopeAuthor.bio,
-      title: sportInScopeAuthor.title,
-    },
-  });
+  try {
+    return await getPrisma().author.upsert({
+      where: { slug: sportInScopeAuthor.slug },
+      update: {},
+      create: {
+        id: sportInScopeAuthor.id,
+        name: sportInScopeAuthor.name,
+        slug: sportInScopeAuthor.slug,
+        bio: sportInScopeAuthor.bio,
+        title: sportInScopeAuthor.title,
+      },
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const author = await getPrisma().author.findUnique({ where: { slug: sportInScopeAuthor.slug } });
+      if (author) return author;
+    }
+    throw error;
+  }
 }
 
 export async function getAuthorBySlug(slug: string): Promise<Author | null> {

@@ -1,10 +1,11 @@
 import type { MetadataRoute } from "next";
-import { getPublishedArticles } from "@/lib/content/articles";
+import { getArticleSitemapEntries } from "@/lib/content/articles";
 import { getAllTeams } from "@/lib/content/teams";
-import { getAllPlayers } from "@/lib/content/players";
+import { getPlayerSitemapSlugs } from "@/lib/content/players";
 import { getAllLeagues } from "@/lib/content/leagues";
 import { getAuthors, getTags } from "@/lib/content/taxonomy";
 import { siteConfig } from "@/config/site";
+import { withPrismaDiagnostics } from "@/lib/prisma-diagnostics";
 
 const STATIC_ROUTES = [
   "",
@@ -29,14 +30,14 @@ const STATIC_ROUTES = [
  * its own entry automatically as content is added through the CMS.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [{ items: articles }, teams, players, leagues, authors, tags] = await Promise.all([
-    getPublishedArticles({ limit: 50000 }),
+  const [articles, teams, players, leagues, authors, tags] = await withPrismaDiagnostics("sitemap", () => Promise.all([
+    getArticleSitemapEntries(),
     getAllTeams(),
-    getAllPlayers(),
+    getPlayerSitemapSlugs(),
     getAllLeagues(),
     getAuthors(),
     getTags(),
-  ]);
+  ]));
 
   const staticEntries: MetadataRoute.Sitemap = STATIC_ROUTES.map((path) => ({
     url: `${siteConfig.url}${path}`,
@@ -58,8 +59,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
-  const playerEntries: MetadataRoute.Sitemap = players.map((player) => ({
-    url: `${siteConfig.url}/player/${player.slug}`,
+  const playerEntries: MetadataRoute.Sitemap = players.map((slug) => ({
+    url: `${siteConfig.url}/player/${slug}`,
     changeFrequency: "weekly",
     priority: 0.5,
   }));

@@ -85,6 +85,7 @@ See `.env.example` for the full list with inline documentation. Summary:
 | Variable | Required | Purpose |
 |---|---|---|
 | `DATABASE_URL` / `DIRECT_URL` | No | Postgres connection. Omit (or leave as the placeholder) to run entirely on mock data. |
+| `PRISMA_QUERY_DIAGNOSTICS` | No | Set to `1` for development-only Prisma operation and SQL duration diagnostics. |
 | `NEXT_PUBLIC_SITE_URL` / `NEXT_PUBLIC_SITE_NAME` | Yes | Canonical URL and site name, used throughout SEO metadata and JSON-LD. |
 | `AUTH_SECRET` | Yes | Signs admin session JWTs. Generate with `openssl rand -base64 32`. |
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` / `SEED_ADMIN_NAME` | Yes for admin access | Used both as the seed script's admin account and as the fallback login when no database is configured. |
@@ -180,6 +181,16 @@ Protection is defense-in-depth: an edge `middleware.ts` verifies the session JWT
 1. Pick a provider for each sport (e.g. football-data.org, balldontlie.io, or any provider of your choice) and set `FOOTBALL_API_KEY`/`NBA_API_KEY` (+ base URLs) in `.env`.
 2. Implement the live provider(s) alongside the existing mock provider, conforming to the same `SportsDataProvider` interface.
 3. Everything downstream (score tickers, standings tables, team/league pages) already calls through the abstraction and needs no further changes.
+
+## Database diagnostics and views
+
+Set `PRISMA_QUERY_DIAGNOSTICS=1` locally and restart `npm run dev`. Diagnostics are disabled outside `NODE_ENV=development`. `[prisma-sql]` records each SQL statement's duration without SQL text or parameters. `[prisma-operation]` records model, operation and elapsed time, while `[prisma-scope]` summarizes operations for homepage article data, article metadata and page data, search page/API, sitemap and the view API. Labels contain no URL, query text or parameters.
+
+A Prisma operation can execute multiple SQL statements; operation totals are not SQL counts. SQL events are not attributed to requests, page metadata, page data and shared layouts can execute in separate scopes, and parallel durations overlap. Compare equivalent requests and cache states using Supabase query performance metrics alongside these logs.
+
+Article views use a five-minute per-article, per-tab session-storage cooldown. Rapid intentional revisits may not be counted; separate tabs can be counted independently, unavailable storage falls back to recording, and direct POSTs are not throttled. Failed POSTs clear the cooldown so a later visit can retry.
+
+The Cloudflare deployment's OpenNext configuration does not currently configure persistent incremental or tag caches. Do not assume Next.js data-cache or on-demand revalidation behavior is available across Worker requests. A production caching design and its Cloudflare resources require separate review and deployment verification.
 
 ## Testing
 

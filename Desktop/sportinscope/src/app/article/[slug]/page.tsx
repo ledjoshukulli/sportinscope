@@ -11,6 +11,7 @@ import { SidebarAd } from "@/components/ads/sidebar-ad";
 import { MobileAd } from "@/components/ads/mobile-ad";
 import { ViewTracker } from "@/components/articles/view-tracker";
 import { NewsletterInline } from "@/components/newsletter/newsletter-form";
+import { withPrismaDiagnostics } from "@/lib/prisma-diagnostics";
 
 export const revalidate = 60;
 
@@ -20,7 +21,7 @@ interface ArticlePageProps {
 
 export async function generateMetadata({ params }: ArticlePageProps): Promise<Metadata> {
   const { slug } = await params;
-  const article = await getArticleBySlug(slug);
+  const article = await withPrismaDiagnostics("article:metadata", () => getArticleBySlug(slug));
   if (!article) {
     return buildMetadata({ title: "Article not found", description: "This article could not be found.", path: `/article/${slug}`, noIndex: true });
   }
@@ -49,13 +50,11 @@ function splitContent(content: string): { first: string; second: string } {
 
 export default async function ArticlePage({ params }: ArticlePageProps) {
   const { slug } = await params;
-  const article = await getArticleBySlug(slug);
-
-  if (!article || article.status !== "PUBLISHED") {
-    notFound();
-  }
-
-  const related = await getRelatedArticles(article, 4);
+  const { article, related } = await withPrismaDiagnostics("article:page", async () => {
+    const article = await getArticleBySlug(slug);
+    if (!article || article.status !== "PUBLISHED") notFound();
+    return { article, related: await getRelatedArticles(article, 4) };
+  });
   const { first, second } = splitContent(article.content);
 
   const breadcrumbItems = [

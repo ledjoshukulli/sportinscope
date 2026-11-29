@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getTransfers } from "@/lib/content/transfers";
 import { getAllTeams } from "@/lib/content/teams";
-import { getAllPlayers } from "@/lib/content/players";
+import { getPlayerOptions } from "@/lib/content/players";
 import { buildMetadata } from "@/lib/seo";
 import { NewTransferButton } from "@/components/admin/transfer-form";
 import { TransferCard } from "@/components/sports/transfer-card";
@@ -14,7 +14,7 @@ export const metadata: Metadata = buildMetadata({
 });
 
 export default async function AdminTransfersPage() {
-  const [transfers, teams, players] = await Promise.all([getTransfers(), getAllTeams(), getAllPlayers()]);
+  const [transfers, teams, players] = await Promise.all([getTransfers(), getAllTeams(), getPlayerOptions()]);
 
   return (
     <div className="flex flex-col gap-6">

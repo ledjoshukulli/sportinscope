@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Search } from "lucide-react";
-import { searchArticles } from "@/lib/content/articles";
-import { getAllTeams } from "@/lib/content/teams";
-import { getAllPlayers } from "@/lib/content/players";
-import { getAllLeagues } from "@/lib/content/leagues";
+import { searchSite } from "@/lib/content/search";
 import { buildMetadata } from "@/lib/seo";
 import { ArticleCard } from "@/components/articles/article-card";
 import { TeamCard } from "@/components/sports/team-card";
 import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
+import { withPrismaDiagnostics } from "@/lib/prisma-diagnostics";
 
 export const metadata: Metadata = buildMetadata({
   title: "Search",
@@ -24,16 +22,11 @@ export default async function SearchPage({
 }) {
   const { q } = await searchParams;
   const query = (q ?? "").trim();
-  const lowerQuery = query.toLowerCase();
-
-  const [articles, teams, players, leagues] = query
-    ? await Promise.all([
-        searchArticles(query, 12),
-        getAllTeams().then((all) => all.filter((t) => t.name.toLowerCase().includes(lowerQuery)).slice(0, 8)),
-        getAllPlayers().then((all) => all.filter((p) => p.name.toLowerCase().includes(lowerQuery)).slice(0, 8)),
-        getAllLeagues().then((all) => all.filter((l) => l.name.toLowerCase().includes(lowerQuery)).slice(0, 8)),
-      ])
-    : [[], [], [], []];
+  const { articles, teams, players, leagues } = query
+    ? await withPrismaDiagnostics("search:page", () =>
+        searchSite(query.toLowerCase(), { articleLimit: 12, entityLimit: 8 }),
+      )
+    : { articles: [], teams: [], players: [], leagues: [] };
 
   const hasResults = articles.length > 0 || teams.length > 0 || players.length > 0 || leagues.length > 0;
 

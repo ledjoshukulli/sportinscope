@@ -6,7 +6,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { Wand2, Save, Upload, X, Plus } from "lucide-react";
 import { articleInputSchema, type ArticleInput } from "@/lib/validations";
-import type { Article, Category, League, Player, Sport, Tag, Team } from "@/types";
+import type { Article, Category, League, Sport, Tag, Team } from "@/types";
+import type { PlayerOption } from "@/lib/content/players";
 import { Button } from "@/components/ui/button";
 import { slugify } from "@/lib/utils";
 
@@ -16,7 +17,7 @@ interface ArticleFormProps {
   tags: Tag[];
   teams: Team[];
   leagues: League[];
-  players: Player[];
+  players: PlayerOption[];
 }
 
 const inputClass =

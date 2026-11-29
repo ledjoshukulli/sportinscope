@@ -12,6 +12,7 @@ import { SectionHeading } from "@/components/ui/section-heading";
 import { NewsletterBlock } from "@/components/newsletter/newsletter-form";
 import { ArticleAd } from "@/components/ads/article-ad";
 import type { TrendingTopic } from "@/types";
+import { withPrismaDiagnostics } from "@/lib/prisma-diagnostics";
 
 export const revalidate = 60;
 
@@ -23,12 +24,12 @@ export const metadata: Metadata = buildMetadata({
 });
 
 export default async function HomePage() {
-  const [featured, latestFootball, latestNba, trending] = await Promise.all([
+  const [featured, latestFootball, latestNba, trending] = await withPrismaDiagnostics("home:articles", () => Promise.all([
     getFeaturedArticle(),
     getLatestArticles({ sport: "FOOTBALL", limit: 4 }),
     getLatestArticles({ sport: "NBA", limit: 4 }),
     getTrendingArticles(8),
-  ]);
+  ]));
 
   const [footballProvider, nbaProvider] = [getSportsProvider("FOOTBALL"), getSportsProvider("NBA")];
   const [liveFootball, liveNba, upcomingFootball, upcomingNba] = await Promise.all([

@@ -7,6 +7,18 @@ export async function getAllTeams(): Promise<Team[]> {
   return mockTeams;
 }
 
+export async function searchTeamsByName(query: string, take: number): Promise<Team[]> {
+  if (isDatabaseConfigured()) {
+    return getPrisma().team.findMany({
+      where: { name: { contains: query, mode: "insensitive" } },
+      include: { league: true },
+      orderBy: { name: "asc" },
+      take,
+    });
+  }
+  return mockTeams.filter((team) => team.name.toLowerCase().includes(query.toLowerCase())).slice(0, take);
+}
+
 export async function getTeamsBySport(sport: Sport): Promise<Team[]> {
   if (isDatabaseConfigured())
     return getPrisma().team.findMany({ where: { sport }, include: { league: true }, orderBy: { name: "asc" } });
