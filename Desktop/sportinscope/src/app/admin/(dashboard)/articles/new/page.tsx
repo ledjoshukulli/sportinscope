@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getCategories, getTags } from "@/lib/content/taxonomy";
 import { getAllTeams } from "@/lib/content/teams";
 import { getAllLeagues } from "@/lib/content/leagues";
-import { getAllPlayers } from "@/lib/content/players";
+import { getPlayerOptions } from "@/lib/content/players";
 import { buildMetadata } from "@/lib/seo";
 import { ArticleForm } from "@/components/admin/article-form";
 
@@ -19,7 +19,7 @@ export default async function NewArticlePage() {
     getTags(),
     getAllTeams(),
     getAllLeagues(),
-    getAllPlayers(),
+    getPlayerOptions(),
   ]);
 
   return (

@@ -9,12 +9,47 @@ function toPlayer<T extends { dateOfBirth: Date | null }>(
   return { ...row, dateOfBirth: row.dateOfBirth ? row.dateOfBirth.toISOString() : null };
 }
 
-export async function getAllPlayers(): Promise<Player[]> {
+export type PlayerOption = Pick<Player, "id" | "name" | "sport" | "teamId">;
+
+export async function getPlayerOptions(): Promise<PlayerOption[]> {
   if (isDatabaseConfigured()) {
-    const rows = await getPrisma().player.findMany({ include: { team: true }, orderBy: { name: "asc" } });
+    return getPrisma().player.findMany({
+      select: { id: true, name: true, sport: true, teamId: true },
+      orderBy: { name: "asc" },
+    });
+  }
+  return mockPlayers.map(({ id, name, sport, teamId }) => ({ id, name, sport, teamId }));
+}
+
+export async function getPlayerSitemapSlugs(): Promise<string[]> {
+  if (!isDatabaseConfigured()) return mockPlayers.map((player) => player.slug);
+  const slugs: string[] = [];
+  let cursor: string | undefined;
+  const batchSize = 1000;
+  while (true) {
+    const rows = await getPrisma().player.findMany({
+      select: { slug: true },
+      orderBy: { slug: "asc" },
+      take: batchSize,
+      ...(cursor ? { cursor: { slug: cursor }, skip: 1 } : {}),
+    });
+    slugs.push(...rows.map((row) => row.slug));
+    if (rows.length < batchSize) return slugs;
+    cursor = rows[rows.length - 1]!.slug;
+  }
+}
+
+export async function searchPlayersByName(query: string, take: number): Promise<Player[]> {
+  if (isDatabaseConfigured()) {
+    const rows = await getPrisma().player.findMany({
+      where: { name: { contains: query, mode: "insensitive" } },
+      include: { team: true },
+      orderBy: { name: "asc" },
+      take,
+    });
     return rows.map(toPlayer);
   }
-  return mockPlayers;
+  return mockPlayers.filter((player) => player.name.toLowerCase().includes(query.toLowerCase())).slice(0, take);
 }
 
 export async function getPlayerBySlug(slug: string): Promise<Player | null> {

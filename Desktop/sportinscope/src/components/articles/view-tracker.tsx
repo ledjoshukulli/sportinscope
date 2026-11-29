@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { trackArticleView } from "@/lib/view-tracking";
 
 /**
  * Fires a single fire-and-forget POST to record a view once the article
@@ -10,9 +11,7 @@ import { useEffect } from "react";
  */
 export function ViewTracker({ slug }: { slug: string }) {
   useEffect(() => {
-    fetch(`/api/articles/${slug}/view`, { method: "POST" }).catch(() => {
-      // Best-effort only — a failed view ping should never affect the reader.
-    });
+    void trackArticleView(slug);
   }, [slug]);
 
   return null;

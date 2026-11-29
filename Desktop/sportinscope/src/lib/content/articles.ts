@@ -1,4 +1,5 @@
 import type { Article, ArticleSummary, PaginatedResult, Sport, Tag } from "@/types";
+import { cache } from "react";
 import { isDatabaseConfigured, getPrisma } from "@/lib/db";
 import { mockArticles } from "@/lib/mock-data/articles";
 import { estimateReadingTime, slugify } from "@/lib/utils";
@@ -65,10 +66,10 @@ export async function getPublishedArticles(opts: ListOptions = {}): Promise<Pagi
         orderBy: { publishedAt: "desc" },
         skip: (page - 1) * limit,
         take: limit,
-        include: articleInclude,
+        select: articleSummarySelect,
       }),
     ]);
-    return paginate(rows.map(fromPrisma), total, page, limit);
+    return paginate(rows.map(summaryFromPrisma), total, page, limit);
   }
 
   const filtered = memoryArticles
@@ -84,12 +85,43 @@ function paginate<T>(items: T[], total: number, page: number, limit: number): Pa
   return { items, total, page, limit, totalPages, hasNextPage: page < totalPages };
 }
 
-export async function getArticleBySlug(slug: string): Promise<Article | null> {
+export const getArticleBySlug = cache(async (slug: string): Promise<Article | null> => {
   if (isDatabaseConfigured()) {
     const row = await getPrisma().article.findUnique({ where: { slug }, include: articleInclude });
     return row ? fromPrisma(row) : null;
   }
   return memoryArticles.find((a) => a.slug === slug) ?? null;
+});
+
+export async function getArticleIdBySlug(slug: string): Promise<string | null> {
+  if (isDatabaseConfigured()) {
+    const row = await getPrisma().article.findUnique({ where: { slug }, select: { id: true } });
+    return row?.id ?? null;
+  }
+  return memoryArticles.find((article) => article.slug === slug)?.id ?? null;
+}
+
+export async function getArticleSitemapEntries(): Promise<{ slug: string; updatedAt: string }[]> {
+  if (!isDatabaseConfigured()) {
+    return memoryArticles.filter((article) => article.status === "PUBLISHED")
+      .map(({ slug, updatedAt }) => ({ slug, updatedAt }));
+  }
+  const entries: { slug: string; updatedAt: string }[] = [];
+  let cursor: string | undefined;
+  const batchSize = 1000;
+  while (entries.length < 50000) {
+    const rows = await getPrisma().article.findMany({
+      where: { status: "PUBLISHED" },
+      select: { id: true, slug: true, updatedAt: true },
+      orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
+      take: batchSize,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    });
+    entries.push(...rows.map(({ slug, updatedAt }) => ({ slug, updatedAt: updatedAt.toISOString() })));
+    if (rows.length < batchSize) break;
+    cursor = rows[rows.length - 1]!.id;
+  }
+  return entries;
 }
 
 /**
@@ -159,10 +191,10 @@ export async function searchArticles(query: string, limit = 10): Promise<Article
         OR: [{ title: { contains: q, mode: "insensitive" } }, { excerpt: { contains: q, mode: "insensitive" } }],
       },
       take: limit,
-      include: articleInclude,
+      select: articleSummarySelect,
       orderBy: { publishedAt: "desc" },
     });
-    return rows.map(fromPrisma).map(toSummary);
+    return rows.map(summaryFromPrisma);
   }
   return memoryArticles
     .filter((a) => a.status === "PUBLISHED")
@@ -188,10 +220,10 @@ export async function getAdminArticles(opts: ListOptions = {}): Promise<Paginate
         orderBy: { updatedAt: "desc" },
         skip: (page - 1) * limit,
         take: limit,
-        include: articleInclude,
+        select: articleSummarySelect,
       }),
     ]);
-    return paginate(rows.map(fromPrisma).map(toSummary), total, page, limit);
+    return paginate(rows.map(summaryFromPrisma), total, page, limit);
   }
 
   const filtered = memoryArticles
@@ -202,8 +234,9 @@ export async function getAdminArticles(opts: ListOptions = {}): Promise<Paginate
 }
 
 export async function getAdminDashboardStats() {
-  const all = isDatabaseConfigured() ? await getPrisma().article.findMany({ include: articleInclude }) : memoryArticles;
-  const articles = isDatabaseConfigured() ? (all as PrismaArticleRow[]).map(fromPrisma) : (all as Article[]);
+  const articles = isDatabaseConfigured()
+    ? (await getPrisma().article.findMany({ select: articleSummarySelect })).map(summaryFromPrisma)
+    : memoryArticles.map(toSummary);
   const published = articles.filter((a) => a.status === "PUBLISHED");
   const drafts = articles.filter((a) => a.status === "DRAFT");
   const totalViews = articles.reduce((sum, a) => sum + (a.views ?? 0), 0);
@@ -214,7 +247,7 @@ export async function getAdminDashboardStats() {
     drafts: drafts.length,
     archived: articles.filter((a) => a.status === "ARCHIVED").length,
     totalViews,
-    popularArticles: popular.map(toSummary),
+    popularArticles: popular,
   };
 }
 
@@ -449,7 +482,7 @@ export async function recordArticleView(articleId: string, meta: { referrer?: st
 // ---------------------------------------------------------------------------
 
 const articleInclude = {
-  author: true,
+  author: { select: { slug: true } },
   category: true,
   team: true,
   league: true,
@@ -458,12 +491,29 @@ const articleInclude = {
   _count: { select: { views: true } },
 } as const;
 
-type PrismaArticleRow = {
+const articleSummarySelect = {
+  id: true,
+  title: true,
+  slug: true,
+  excerpt: true,
+  featuredImage: true,
+  status: true,
+  publishedAt: true,
+  updatedAt: true,
+  createdAt: true,
+  readingTimeMins: true,
+  seoTitle: true,
+  metaDescription: true,
+  canonicalUrl: true,
+  sport: true,
+  ...articleInclude,
+} as const;
+
+type PrismaArticleSummaryRow = {
   id: string;
   title: string;
   slug: string;
   excerpt: string;
-  content: string;
   featuredImage: string | null;
   status: Article["status"];
   publishedAt: Date | null;
@@ -474,7 +524,7 @@ type PrismaArticleRow = {
   metaDescription: string | null;
   canonicalUrl: string | null;
   sport: Sport;
-  author: Article["author"];
+  author: { slug: string };
   category: Article["category"];
   team: Article["team"] | null;
   league: Article["league"] | null;
@@ -483,13 +533,14 @@ type PrismaArticleRow = {
   _count?: { views: number };
 };
 
-function fromPrisma(row: PrismaArticleRow): Article {
+type PrismaArticleRow = PrismaArticleSummaryRow & { content: string };
+
+function summaryFromPrisma(row: PrismaArticleSummaryRow): ArticleSummary {
   return {
     id: row.id,
     title: row.title,
     slug: row.slug,
     excerpt: row.excerpt,
-    content: row.content,
     featuredImage: row.featuredImage,
     status: row.status,
     publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
@@ -511,4 +562,8 @@ function fromPrisma(row: PrismaArticleRow): Article {
     tags: row.tags.map((t) => t.tag),
     views: row._count?.views ?? 0,
   };
+}
+
+function fromPrisma(row: PrismaArticleRow): Article {
+  return { ...summaryFromPrisma(row), content: row.content };
 }

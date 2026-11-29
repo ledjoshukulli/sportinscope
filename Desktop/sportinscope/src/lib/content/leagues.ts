@@ -7,6 +7,17 @@ export async function getAllLeagues(): Promise<League[]> {
   return mockLeagues;
 }
 
+export async function searchLeaguesByName(query: string, take: number): Promise<League[]> {
+  if (isDatabaseConfigured()) {
+    return getPrisma().league.findMany({
+      where: { name: { contains: query, mode: "insensitive" } },
+      orderBy: { name: "asc" },
+      take,
+    });
+  }
+  return mockLeagues.filter((league) => league.name.toLowerCase().includes(query.toLowerCase())).slice(0, take);
+}
+
 export async function getLeagueBySlug(slug: string): Promise<League | null> {
   if (!slug) return null;
   let league: League | null = null;

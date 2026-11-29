@@ -6,13 +6,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { transferInputSchema, type TransferInput } from "@/lib/validations";
-import type { Player, Sport, Team } from "@/types";
+import type { Sport, Team } from "@/types";
+import type { PlayerOption } from "@/lib/content/players";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 
 interface NewTransferButtonProps {
   teams: Team[];
-  players: Player[];
+  players: PlayerOption[];
 }
 
 const inputClass =
