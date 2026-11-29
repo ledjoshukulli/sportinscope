@@ -85,6 +85,7 @@ See `.env.example` for the full list with inline documentation. Summary:
 | Variable | Required | Purpose |
 |---|---|---|
 | `DATABASE_URL` / `DIRECT_URL` | No | Postgres connection. Omit (or leave as the placeholder) to run entirely on mock data. |
+| `DATABASE_CA_CERT` | No | PEM-encoded database CA certificate for verified TLS when the database CA is not otherwise trusted. |
 | `PRISMA_QUERY_DIAGNOSTICS` | No | Set to `1` for development-only Prisma operation and SQL duration diagnostics. |
 | `NEXT_PUBLIC_SITE_URL` / `NEXT_PUBLIC_SITE_NAME` | Yes | Canonical URL and site name, used throughout SEO metadata and JSON-LD. |
 | `AUTH_SECRET` | Yes | Signs admin session JWTs. Generate with `openssl rand -base64 32`. |
@@ -275,6 +276,18 @@ the generator. Database access uses lazy clients cached only within React render
 requests, with single-use pool connections to avoid cross-request TCP reuse.
 Keep `nodejs_compat` enabled and configure `DATABASE_URL` as a runtime secret as
 well as a build secret. `DIRECT_URL` remains the CLI migration connection.
+
+If the database uses a CA not trusted by the build or Worker runtime, obtain its
+PEM CA certificate from Supabase Database Settings → SSL Configuration and set
+`DATABASE_CA_CERT` in the Cloudflare build variables and the applicable runtime
+environment (production or Previews Base). Use a test database and its
+corresponding CA for previews. The application passes the CA to node-postgres
+with certificate and hostname verification enabled. If the connection URL
+contains `sslmode=require`, `verify-ca`, or `verify-full`, that parameter is
+removed in memory so node-postgres does not replace the explicit TLS options.
+Other SSL URL parameters are rejected when this CA is set; keep credentials in
+Cloudflare secrets, and do not disable certificate verification. Configure the
+Prisma CLI's `DIRECT_URL` certificate trust separately when running migrations.
 
 ## Extending to new sports
 

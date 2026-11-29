@@ -3,16 +3,39 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { cache } from "react";
 import { measurePrismaOperation, prismaDiagnosticsEnabled } from "@/lib/prisma-diagnostics";
 
+export function databasePoolConfig(connectionString: string, caCertificate: string | undefined) {
+  if (caCertificate === undefined) return { connectionString, maxUses: 1 };
+
+  const ca = caCertificate.trim();
+  if (!/^-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----$/.test(ca)) {
+    throw new Error("DATABASE_CA_CERT must contain a PEM-encoded CA certificate.");
+  }
+
+  const url = new URL(connectionString);
+  const sslModes = url.searchParams.getAll("sslmode");
+  if (sslModes.length > 1 || sslModes.some((mode) => !["require", "verify-ca", "verify-full"].includes(mode))) {
+    throw new Error("DATABASE_URL has an incompatible sslmode for DATABASE_CA_CERT.");
+  }
+  if (["ssl", "sslcert", "sslkey", "sslrootcert"].some((key) => url.searchParams.has(key)) ||
+      url.searchParams.getAll("sslnegotiation").includes("direct")) {
+    throw new Error("DATABASE_URL has SSL parameters that conflict with DATABASE_CA_CERT.");
+  }
+
+  // node-postgres replaces the ssl object if the connection string contains sslmode.
+  url.searchParams.delete("sslmode");
+  return {
+    connectionString: url.toString(),
+    maxUses: 1,
+    ssl: { ca, rejectUnauthorized: true },
+  };
+}
+
 export function createPrismaClient() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString || connectionString.includes("user:password@host")) {
     throw new Error("DATABASE_URL must be configured before creating a database client.");
   }
-  const adapter = new PrismaPg({
-    connectionString,
-    // Workers cannot reuse a TCP connection created by another request.
-    maxUses: 1,
-  });
+  const adapter = new PrismaPg(databasePoolConfig(connectionString, process.env.DATABASE_CA_CERT));
   const diagnostics = prismaDiagnosticsEnabled();
   const client = new PrismaClient({
     adapter,
