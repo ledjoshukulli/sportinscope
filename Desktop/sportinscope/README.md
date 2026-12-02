@@ -277,7 +277,8 @@ requests, with single-use pool connections to avoid cross-request TCP reuse.
 Keep `nodejs_compat` enabled. Worker requests require a `HYPERDRIVE` binding;
 configure Hyperdrive with the database CA, `verify-full` TLS, and query caching
 disabled so authentication and reads after writes remain fresh. Configure
-`DATABASE_URL` as a build secret. `DIRECT_URL` remains the CLI migration
+Hyperdrive with Supabase's direct connection rather than its pooled connection.
+Configure `DATABASE_URL` as a build secret. `DIRECT_URL` remains the CLI migration
 connection. Previews do not inherit production bindings; configure a separate
 test-database Hyperdrive binding in the `previews` block before using previews.
 
