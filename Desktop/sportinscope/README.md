@@ -274,21 +274,27 @@ Workers; the native Node.js query engine cannot run there. Keep Prisma CLI,
 client, and adapter versions aligned, and regenerate the client after changing
 the generator. Database access uses lazy clients cached only within React render
 requests, with single-use pool connections to avoid cross-request TCP reuse.
-Keep `nodejs_compat` enabled and configure `DATABASE_URL` as a runtime secret as
-well as a build secret. `DIRECT_URL` remains the CLI migration connection.
+Keep `nodejs_compat` enabled. Worker requests require a `HYPERDRIVE` binding;
+configure Hyperdrive with the database CA, `verify-full` TLS, and query caching
+disabled so authentication and reads after writes remain fresh. Configure
+`DATABASE_URL` as a build secret. `DIRECT_URL` remains the CLI migration
+connection. Previews do not inherit production bindings; configure a separate
+test-database Hyperdrive binding in the `previews` block before using previews.
 
 If the database uses a CA not trusted by the build or Worker runtime, obtain its
 PEM CA certificate from Supabase Database Settings → SSL Configuration and set
-`DATABASE_CA_CERT` in the Cloudflare build variables and the applicable runtime
-environment (production or Previews Base). Use a test database and its
-corresponding CA for previews. The application passes the CA to node-postgres
-with certificate and hostname verification enabled. A single PEM certificate
-flattened onto one line by a secret field is normalized before use. If the connection URL
-contains `sslmode=require`, `verify-ca`, or `verify-full`, that parameter is
-removed in memory so node-postgres does not replace the explicit TLS options.
-Other SSL URL parameters are rejected when this CA is set; keep credentials in
-Cloudflare secrets, and do not disable certificate verification. Configure the
-Prisma CLI's `DIRECT_URL` certificate trust separately when running migrations.
+`DATABASE_CA_CERT` in the Cloudflare build variables. Use a test database and
+its corresponding CA for previews. Node.js builds and local scripts pass the
+CA to node-postgres with certificate and hostname verification enabled. A
+single PEM certificate flattened onto one line by a secret field is normalized
+before use. If the connection URL contains `sslmode=require`, `verify-ca`, or
+`verify-full`, that parameter is removed in memory so node-postgres does not
+replace the explicit TLS options. Other SSL URL parameters are rejected when
+this CA is set. Hyperdrive verifies the upstream certificate itself; the Worker
+uses the binding's connection string without supplying the database CA. Keep
+credentials in Cloudflare secrets and do not disable certificate verification.
+Configure the Prisma CLI's `DIRECT_URL` certificate trust separately when
+running migrations.
 
 ## Extending to new sports
 

@@ -1,15 +1,16 @@
 /**
- * Whether a real database connection is configured. When it isn't (e.g.
- * fresh clone, no .env yet, or a preview deploy without a DB attached), the
- * content layer in src/lib/content/* transparently serves the bundled mock
- * data instead — so the whole site renders correctly with zero setup.
+ * Whether a real database connection is configured. In local development,
+ * the content layer serves bundled mock data when no database is configured.
+ * Cloudflare Workers require a Hyperdrive binding.
  *
  * This check intentionally also treats the literal placeholder value from
  * .env.example as "not configured" so a copy/paste without editing it
  * doesn't attempt (and fail) a real connection.
  */
+import { getDatabaseTarget, getPrisma } from "./prisma";
+
 export function isDatabaseConfigured(): boolean {
-  const url = process.env.DATABASE_URL;
+  const url = getDatabaseTarget().connectionString;
   if (!url || url.includes("user:password@host")) {
     if (process.env.NODE_ENV === "production") {
       throw new Error("DATABASE_URL must be configured in production; refusing to serve bundled mock content.");
@@ -19,8 +20,7 @@ export function isDatabaseConfigured(): boolean {
   return true;
 }
 
-export { getPrisma } from "./prisma";
-import { getPrisma } from "./prisma";
+export { getPrisma };
 
 /**
  * Retries once after reconnecting on "server closed the connection" (P1017).

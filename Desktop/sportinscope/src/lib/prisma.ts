@@ -1,7 +1,26 @@
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { cache } from "react";
 import { measurePrismaOperation, prismaDiagnosticsEnabled } from "@/lib/prisma-diagnostics";
+
+declare global {
+  interface CloudflareEnv {
+    HYPERDRIVE?: { connectionString: string };
+  }
+}
+
+export function getDatabaseTarget() {
+  if (typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers") {
+    const binding = getCloudflareContext().env.HYPERDRIVE;
+    if (!binding?.connectionString) {
+      throw new Error("HYPERDRIVE binding must be configured for Cloudflare Workers.");
+    }
+    return { connectionString: binding.connectionString, caCertificate: undefined };
+  }
+
+  return { connectionString: process.env.DATABASE_URL, caCertificate: process.env.DATABASE_CA_CERT };
+}
 
 export function databasePoolConfig(connectionString: string, caCertificate: string | undefined) {
   if (caCertificate === undefined) return { connectionString, maxUses: 1 };
@@ -40,11 +59,11 @@ export function databasePoolConfig(connectionString: string, caCertificate: stri
 }
 
 export function createPrismaClient() {
-  const connectionString = process.env.DATABASE_URL;
+  const { connectionString, caCertificate } = getDatabaseTarget();
   if (!connectionString || connectionString.includes("user:password@host")) {
     throw new Error("DATABASE_URL must be configured before creating a database client.");
   }
-  const adapter = new PrismaPg(databasePoolConfig(connectionString, process.env.DATABASE_CA_CERT));
+  const adapter = new PrismaPg(databasePoolConfig(connectionString, caCertificate));
   const diagnostics = prismaDiagnosticsEnabled();
   const client = new PrismaClient({
     adapter,

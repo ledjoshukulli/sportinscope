@@ -1,9 +1,41 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createPrismaClient, databasePoolConfig, getPrisma } from "./prisma";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { createPrismaClient, databasePoolConfig, getDatabaseTarget, getPrisma } from "./prisma";
 
-afterEach(() => vi.unstubAllEnvs());
+vi.mock("@opennextjs/cloudflare", () => ({ getCloudflareContext: vi.fn() }));
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.resetAllMocks();
+});
 
 describe("Workers-compatible database client", () => {
+  it("uses the Hyperdrive connection inside a Worker, not the direct database URL or CA", () => {
+    vi.stubGlobal("navigator", { userAgent: "Cloudflare-Workers" });
+    vi.stubEnv("DATABASE_URL", "postgresql://direct.example.com/db");
+    vi.stubEnv("DATABASE_CA_CERT", "direct CA");
+    vi.mocked(getCloudflareContext).mockReturnValue({
+      env: { HYPERDRIVE: { connectionString: "postgresql://hyperdrive.example.com/db" } },
+      cf: undefined,
+      ctx: {} as ReturnType<typeof getCloudflareContext>["ctx"],
+    });
+    expect(getDatabaseTarget()).toEqual({
+      connectionString: "postgresql://hyperdrive.example.com/db",
+      caCertificate: undefined,
+    });
+  });
+
+  it("fails explicitly if the Worker has no Hyperdrive binding", () => {
+    vi.stubGlobal("navigator", { userAgent: "Cloudflare-Workers" });
+    vi.mocked(getCloudflareContext).mockReturnValue({
+      env: {},
+      cf: undefined,
+      ctx: {} as ReturnType<typeof getCloudflareContext>["ctx"],
+    });
+    expect(() => getDatabaseTarget()).toThrow("HYPERDRIVE binding must be configured");
+  });
+
   it("uses verified TLS with a configured CA without letting sslmode override it", () => {
     const pem = "-----BEGIN CERTIFICATE-----\nexample\n-----END CERTIFICATE-----";
     const config = databasePoolConfig("postgresql://test:test@db.example.com:5432/db?sslmode=require&schema=public", pem);
