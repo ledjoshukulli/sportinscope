@@ -6,7 +6,16 @@ import { measurePrismaOperation, prismaDiagnosticsEnabled } from "@/lib/prisma-d
 export function databasePoolConfig(connectionString: string, caCertificate: string | undefined) {
   if (caCertificate === undefined) return { connectionString, maxUses: 1 };
 
-  const ca = caCertificate.trim();
+  let ca = caCertificate.trim();
+  if (!ca.includes("\n") && !ca.includes("\r")) {
+    const flattened = ca.match(/^-----BEGIN CERTIFICATE-----([\s\S]+)-----END CERTIFICATE-----$/);
+    if (flattened && flattened[1] !== undefined) {
+      const body = flattened[1].replace(/\s/g, "");
+      if (/^[A-Za-z0-9+/]+={0,2}$/.test(body)) {
+        ca = `-----BEGIN CERTIFICATE-----\n${body}\n-----END CERTIFICATE-----`;
+      }
+    }
+  }
   if (!/^-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----$/.test(ca)) {
     throw new Error("DATABASE_CA_CERT must contain a PEM-encoded CA certificate.");
   }

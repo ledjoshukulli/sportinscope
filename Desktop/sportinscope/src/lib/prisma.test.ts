@@ -19,6 +19,17 @@ describe("Workers-compatible database client", () => {
     expect(databasePoolConfig(url, undefined)).toEqual({ connectionString: url, maxUses: 1 });
   });
 
+  it("restores PEM line breaks when a secret field flattens a certificate", () => {
+    const config = databasePoolConfig(
+      "postgresql://test:test@db.example.com:5432/db?sslmode=require",
+      "-----BEGIN CERTIFICATE----- YWJj ZA== -----END CERTIFICATE-----",
+    );
+    expect(config.ssl).toEqual({
+      ca: "-----BEGIN CERTIFICATE-----\nYWJjZA==\n-----END CERTIFICATE-----",
+      rejectUnauthorized: true,
+    });
+  });
+
   it("rejects malformed certificates and conflicting SSL settings", () => {
     const pem = "-----BEGIN CERTIFICATE-----\nexample\n-----END CERTIFICATE-----";
     expect(() => databasePoolConfig("postgresql://db.example.com/db", "")).toThrow("PEM-encoded");

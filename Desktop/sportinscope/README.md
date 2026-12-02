@@ -282,7 +282,8 @@ PEM CA certificate from Supabase Database Settings → SSL Configuration and set
 `DATABASE_CA_CERT` in the Cloudflare build variables and the applicable runtime
 environment (production or Previews Base). Use a test database and its
 corresponding CA for previews. The application passes the CA to node-postgres
-with certificate and hostname verification enabled. If the connection URL
+with certificate and hostname verification enabled. A single PEM certificate
+flattened onto one line by a secret field is normalized before use. If the connection URL
 contains `sslmode=require`, `verify-ca`, or `verify-full`, that parameter is
 removed in memory so node-postgres does not replace the explicit TLS options.
 Other SSL URL parameters are rejected when this CA is set; keep credentials in
